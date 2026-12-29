@@ -25,15 +25,15 @@ In the output, you'll find options to open the app in a
 
 You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
 
-## Get a fresh project
+## Reset BusQuest for testing
 
-When you're ready, run:
+Stop the current Expo server, then run `npm run reset-app` from the BusQuest folder. Open the new QR code on your phone. The reset screen appears before the map starts.
 
-```bash
-npm run reset-project
-```
+- **Clear saved routes** removes the in-memory routes, the saved file and its update time. The next visit to **Bus routes** needs a connection to the backend.
+- **Open app settings** lets you change Location to **Ask every time** on Android or **Ask Next Time** on iOS, where available. The operating system controls whether the prompt appears. Expo Go permissions can be shared across projects.
+- **Start BusQuest** continues to the map and its usual location request. Reload to return to the reset screen. Stop this server and start Expo normally to leave reset mode.
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+For Expo Go on one authorized Android device, `npm run reset-app -- --android` also revokes Expo Go's precise and approximate location permissions and clears its remembered denials through ADB before starting Expo. This affects location access for all projects in Expo Go. It does not clear their data. Use the screen to clear BusQuest routes.
 
 ### Other setup steps
 

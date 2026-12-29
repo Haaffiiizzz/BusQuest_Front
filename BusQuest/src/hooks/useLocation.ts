@@ -4,6 +4,7 @@ import { Alert } from 'react-native';
 import type MapView from 'react-native-maps';
 import type { LatLng, Region } from 'react-native-maps';
 
+//local
 import { fallbackRegion } from '@/constants/map';
 import { isInWinnipeg } from '@/utils/map';
 

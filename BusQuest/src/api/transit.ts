@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { File, Paths } from 'expo-file-system';
 import { fetch } from 'expo/fetch';
 import type { LatLng } from 'react-native-maps';
 
@@ -7,58 +8,6 @@ export type Route = {
   route_long_name: string;
   route_color: string;
 };
-type Stop = {
-  stop_code: string;
-  stop_name: string;
-  stop_lat: string;
-  stop_lon: string;
-};
-type Direction = { trip_id: string; shape_id: string; stop_count: number };
-type ShapePoint = { shape_pt_lat: string; shape_pt_lon: string; shape_pt_sequence: string };
-type Trip = { trip_id: string; direction_id: string; shape_id: string; trip_headsign: string };
-type StopTime = { stop_id: string; stop_sequence: string; arrival_time: string; departure_time: string };
-
-// The JSON files store coordinates as strings. The route endpoint returns numbers.
-type TransitFiles = {
-  routes: Record<string, Route>;
-  routes_data: Record<string, { route: Route; directions: Record<string, Direction & { stops: Stop[] }> }>;
-  route_shapes: Record<string, Record<string, Direction>>;
-  shapes: Record<string, ShapePoint[]>;
-  stops: Record<string, Stop>;
-  blue_stops: Stop[];
-  trips: Record<string, Trip[]>;
-  stop_times: Record<string, StopTime[]>;
-};
-
-function apiUrl() {
-  const configured = process.env.EXPO_PUBLIC_API_URL;
-  if (configured) return configured.replace(/\/+$/, '');
-
-  // On a phone, localhost points to the phone. Use the computer running Expo.
-  const host = Constants.expoConfig?.hostUri;
-  if (__DEV__ && host) return `http://${new URL(`http://${host}`).hostname}:8082`;
-  throw new Error('Set EXPO_PUBLIC_API_URL to the BusQuest API address.');
-}
-
-async function request(path: string, signal?: AbortSignal) {
-  const response = await fetch(`${apiUrl()}/${path}`, { signal });
-  if (!response.ok) throw new Error(`BusQuest could not load ${path} (HTTP ${response.status})`);
-  return response;
-}
-
-// Fetch only the requested dataset. The full stop_times file is about 99 MB.
-export async function getTransitData<K extends keyof TransitFiles>(
-  file: K,
-  signal?: AbortSignal,
-): Promise<TransitFiles[K]> {
-  const response = await request(file, signal);
-  return response.json();
-}
-
-export async function getGtfsText(filename: string, signal?: AbortSignal) {
-  const response = await request(`gtfs/${encodeURIComponent(filename)}`, signal);
-  return response.text();
-}
 
 export type RouteDirection = {
   id: string;
@@ -67,7 +16,98 @@ export type RouteDirection = {
   stops: (LatLng & { code: string; name: string })[];
 };
 
-export async function getRoute(id: string, signal?: AbortSignal): Promise<RouteDirection[]> {
-  const response = await request(`routes/${encodeURIComponent(id)}`, signal);
-  return response.json();
+export type TransitData = {
+  last_changed: number;
+  routes: Record<string, Route & { directions: RouteDirection[] }>;
+};
+
+function apiUrl() {
+  const configured = process.env.EXPO_PUBLIC_API_URL;
+  if (configured) return configured.replace(/\/+$/, '');
+
+  // On a phone, localhost points to the phone. Use the computer running Expo.
+  const host = Constants.expoConfig?.hostUri;
+  if (__DEV__ && host) return `http://${new URL(`http://${host}`).hostname}:8081`;
+  throw new Error('Set EXPO_PUBLIC_API_URL to the BusQuest API address.');
+}
+
+function validTime(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+}
+
+function parseSnapshot(text: string, fromDisk = false): TransitData {
+  const data: TransitData & { version?: string } = JSON.parse(text);
+  // An older hash-based file can still serve offline until the first refresh.
+  const legacy = fromDisk && data?.last_changed == null && typeof data?.version === 'string';
+  if (legacy) data.last_changed = 0;
+  if (!data || (!legacy && !validTime(data.last_changed)) ||
+      !data.routes || !Object.keys(data.routes).length ||
+      !Object.values(data.routes).every(route =>
+        typeof route.route_color === 'string' && Array.isArray(route.directions) &&
+        route.directions.length && route.directions.every(direction =>
+          Array.isArray(direction.coordinates) && direction.coordinates.length >= 2 &&
+          Array.isArray(direction.stops) && direction.stops.length))) {
+    throw new Error('Incomplete transit data');
+  }
+  return data;
+}
+
+let snapshot: TransitData | undefined;
+
+function transitFile() {
+  return new File(Paths.document, 'transit-v1.json');
+}
+
+// Clear both copies so opening Bus routes tests the first download again.
+export function resetTransitData() {
+  const file = transitFile();
+  if (file.exists) file.delete();
+  snapshot = undefined;
+}
+
+export async function getTransitData(signal: AbortSignal): Promise<TransitData> {
+  const file = transitFile();
+  if (!snapshot && file.exists) {
+    try {
+      snapshot = parseSnapshot(await file.text(), true);
+    } catch {
+      // A damaged or unreadable cache needs an unconditional download.
+    }
+  }
+
+  const saved = snapshot;
+  let fresh: TransitData;
+  let text: string;
+  try {
+    const url = `${apiUrl()}/transit`;
+    if (saved) {
+      const check = await fetch(`${url}/last-changed`, { signal });
+      if (!check.ok) throw new Error('Transit timestamp unavailable');
+      const { last_changed } = await check.json();
+      if (!validTime(last_changed)) throw new Error('Invalid transit timestamp');
+      if (last_changed <= saved.last_changed) return saved;
+    }
+
+    // Save the server time from the download itself, even if the phone clock is off.
+    const response = await fetch(`${url}?requested_at=${Date.now()}`, { signal });
+    if (response.status !== 200) throw new Error('Transit data unavailable');
+    text = await response.text();
+    fresh = parseSnapshot(text);
+    if (saved && fresh.last_changed <= saved.last_changed) return saved;
+  } catch (error) {
+    // Keep the last working map available offline or during feed updates.
+    if (saved) return saved;
+    throw error;
+  }
+
+  if (!signal.aborted) {
+    snapshot = fresh;
+    try {
+      await file.write(text);
+    } catch {
+      // The in-memory copy still works if the device is out of space.
+      console.warn('Could not save transit data on this device.');
+    }
+  }
+  return fresh;
 }
