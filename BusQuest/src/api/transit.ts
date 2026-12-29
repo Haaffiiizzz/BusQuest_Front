@@ -4,9 +4,9 @@ import { fetch } from 'expo/fetch';
 import type { LatLng } from 'react-native-maps';
 
 export type Route = {
-  route_short_name: string;
-  route_long_name: string;
-  route_color: string;
+  routeShortName: string;
+  routeLongName: string;
+  routeColor: string;
 };
 
 export type RouteDirection = {
@@ -17,7 +17,7 @@ export type RouteDirection = {
 };
 
 export type TransitData = {
-  last_changed: number;
+  lastChanged: number;
   routes: Record<string, Route & { directions: RouteDirection[] }>;
 };
 
@@ -37,10 +37,11 @@ function validTime(value: unknown): value is number {
 
 function parseSnapshot(text: string): TransitData {
   const data: TransitData = JSON.parse(text);
-  if (!data || !validTime(data.last_changed) ||
+  if (!data || !validTime(data.lastChanged) ||
       !data.routes || !Object.keys(data.routes).length ||
       !Object.values(data.routes).every(route =>
-        typeof route.route_color === 'string' && Array.isArray(route.directions) &&
+        typeof route.routeShortName === 'string' && typeof route.routeLongName === 'string' &&
+        typeof route.routeColor === 'string' && Array.isArray(route.directions) &&
         route.directions.length && route.directions.every(direction =>
           Array.isArray(direction.coordinates) && direction.coordinates.length >= 2 &&
           Array.isArray(direction.stops) && direction.stops.length))) {
@@ -78,19 +79,19 @@ export async function getTransitData(signal: AbortSignal): Promise<TransitData> 
   try {
     const url = `${apiUrl()}/transit`;
     if (saved) {
-      const check = await fetch(`${url}/last-changed`, { signal });
+      const check = await fetch(`${url}/lastChanged`, { signal });
       if (!check.ok) throw new Error('Transit timestamp unavailable');
-      const { last_changed } = await check.json();
-      if (!validTime(last_changed)) throw new Error('Invalid transit timestamp');
-      if (last_changed <= saved.last_changed) return saved;
+      const { lastChanged } = await check.json();
+      if (!validTime(lastChanged)) throw new Error('Invalid transit timestamp');
+      if (lastChanged <= saved.lastChanged) return saved;
     }
 
     // Save the server time from the download itself, even if the phone clock is off.
-    const response = await fetch(`${url}?requested_at=${Date.now()}`, { signal });
+    const response = await fetch(`${url}?requestedAt=${Date.now()}`, { signal });
     if (response.status !== 200) throw new Error('Transit data unavailable');
     text = await response.text();
     fresh = parseSnapshot(text);
-    if (saved && fresh.last_changed <= saved.last_changed) return saved;
+    if (saved && fresh.lastChanged <= saved.lastChanged) return saved;
   } catch (error) {
     // Keep the last working map available offline or during feed updates.
     if (saved) return saved;

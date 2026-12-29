@@ -22,9 +22,9 @@ type Props = {
 
 // Use blue for pale route lines so they stay visible against light streets.
 function routeColor(route: Route) {
-  return ['FFFFFF', 'FFF0D8', ''].includes(route.route_color)
+  return ['FFFFFF', 'FFF0D8', ''].includes(route.routeColor)
     ? '#0855A5'
-    : `#${route.route_color}`;
+    : `#${route.routeColor}`;
 }
 
 export function RoutePicker({ onSelect, onClose }: Props) {
@@ -63,7 +63,7 @@ export function RoutePicker({ onSelect, onClose }: Props) {
   // Search the loaded routes as the rider types. Keep BLUE first and sort numbers like 2 before 10.
   const matches = Object.entries(routes ?? {})
     .filter(([id, route]) =>
-      `${id} ${route.route_long_name}`.toLowerCase().includes(query.trim().toLowerCase()))
+      `${id} ${route.routeLongName}`.toLowerCase().includes(query.trim().toLowerCase()))
     .sort(([a], [b]) => Number(b === 'BLUE') - Number(a === 'BLUE') ||
       a.localeCompare(b, 'en', { numeric: true }));
 
@@ -124,7 +124,7 @@ export function RoutePicker({ onSelect, onClose }: Props) {
                 style={({ pressed }) => [styles.row, pressed && styles.pressed]}
               >
                 <Text style={[styles.badge, { borderLeftColor: routeColor(route) }]}>{id}</Text>
-                <Text style={[styles.name, styles.flex]}>{route.route_long_name || 'Rapid transit'}</Text>
+                <Text style={[styles.name, styles.flex]}>{route.routeLongName || 'Rapid transit'}</Text>
               </Pressable>
             )}
           />

@@ -2,7 +2,7 @@ This is an Expo/React Native mobile application. Prioritize mobile-first pattern
 
 ## Project documentation
 
-Review and update both `Code.MD` and `Feature.MD` alongside future code and feature changes. Keep the guides accurate to the current app. Maintain `Code.MD` as a feature index with one row per feature. Link to the relevant source files and exact line ranges and explain the behavior in one or two short lines. Verify and refresh affected line references whenever code moves, even if behavior stays the same. In `Feature.MD`, describe what people can do and what they see in plain language. Keep internal changes out of the rider guide when they have no visible effect. Preserve the exact file names and use plain wording without em dashes or introductory colons.
+Review and update `Feature.MD` alongside future code and feature changes. Keep the guides accurate to the current app. In `Feature.MD`, describe what people can do and what they see in plain language. Keep internal changes out of the rider guide when they have no visible effect. Preserve the exact file names and use plain wording without em dashes or introductory colons.
 
 ## Expo has changed — do not trust your training data
 

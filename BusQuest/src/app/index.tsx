@@ -3,6 +3,7 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from '
 import MapView, { Marker, Polyline, type Region } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+//local
 import { RoutePicker, type RouteSelection } from '@/components/route-picker';
 import { northEast, placeFilters, routeZoomLimits, southWest, zoomLimits } from '@/constants/map';
 import { useLocation } from '@/hooks/useLocation';
@@ -192,7 +193,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: '#0855A5',
   },
-  
+
   buttonText: {
     color: 'white',
     fontSize: 16,
