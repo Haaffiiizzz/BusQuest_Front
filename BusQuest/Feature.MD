@@ -32,14 +32,18 @@ If BusQuest can't take you back, it keeps the view you were exploring. A message
 
 ## Exploring a bus route
 
-The current map uses Winnipeg Transit data from June 21 to September 5, 2026. Routes and stops may have changed since then.
+The original Winnipeg Transit feed covers June 21 to September 5, 2026. Routes and stops may have changed since then.
+
+The first time you open **Bus routes**, you need an internet connection. BusQuest saves all routes, directions and stops on your device. You can then search and switch routes without another download.
+
+When you reopen the list, BusQuest checks when the routes were last updated. It downloads them again only if a newer copy is available. If the server is unreachable, you can still explore your saved routes. They may be out of date, and the background map may still need a connection.
 
 Tap **Bus routes** at the top of the map. Choose **BLUE** or search by route number or name. The map zooms out to show the route. Tap a circle along the line to see the stop name and number.
 
 The panel shows the destination and stop count. Tap **Switch** to see the other direction. For example, BLUE shows 50 stops toward St. Norbert and 49 toward Unicity Shopping Centre. The two directions can follow different streets.
 
-Use **Change route** to pick another bus or **Clear** to remove the line and stop circles. If a route fails to load, tap **Retry** or **Cancel** to return to the map.
+Where both directions follow the same path, the colored line shifts slightly to the right in the direction of travel. Zoom in and tap **Switch** to see the difference. The line is a visual guide to direction and may differ from the actual bus lane. Stop circles stay at their published locations.
+
+Use **Change route** to pick another bus or **Clear** to remove the line and stop circles. Tap **Cancel** to keep the route and direction you were viewing. If the list fails to load, tap **Retry** to try again without clearing your search.
 
 Each direction shows one example trip. Some buses on the same route may turn off earlier or serve different stops. BusQuest does not show live bus positions or arrival times.
-
-For a walkthrough of how the app works behind the scenes, see [Code.MD](Code.MD).
