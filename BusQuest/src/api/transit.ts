@@ -35,12 +35,9 @@ function validTime(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
 }
 
-function parseSnapshot(text: string, fromDisk = false): TransitData {
-  const data: TransitData & { version?: string } = JSON.parse(text);
-  // An older hash-based file can still serve offline until the first refresh.
-  const legacy = fromDisk && data?.last_changed == null && typeof data?.version === 'string';
-  if (legacy) data.last_changed = 0;
-  if (!data || (!legacy && !validTime(data.last_changed)) ||
+function parseSnapshot(text: string): TransitData {
+  const data: TransitData = JSON.parse(text);
+  if (!data || !validTime(data.last_changed) ||
       !data.routes || !Object.keys(data.routes).length ||
       !Object.values(data.routes).every(route =>
         typeof route.route_color === 'string' && Array.isArray(route.directions) &&
@@ -69,7 +66,7 @@ export async function getTransitData(signal: AbortSignal): Promise<TransitData> 
   const file = transitFile();
   if (!snapshot && file.exists) {
     try {
-      snapshot = parseSnapshot(await file.text(), true);
+      snapshot = parseSnapshot(await file.text());
     } catch {
       // A damaged or unreadable cache needs an unconditional download.
     }
