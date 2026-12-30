@@ -5,8 +5,8 @@ import type MapView from 'react-native-maps';
 import type { LatLng, Region } from 'react-native-maps';
 
 //local
-import { fallbackRegion } from '@/constants/map';
-import { isInWinnipeg } from '@/utils/map';
+import { fallbackRegion } from '@/constants/mapConfig';
+import { isInWinnipeg } from '@/utils/mapBounds';
 
 export function useLocation(mapRef: RefObject<MapView | null>) {
   const [request, setRequest] = useState<'initial' | 'recenter' | null>('initial');

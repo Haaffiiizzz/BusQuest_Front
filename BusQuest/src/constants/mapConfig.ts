@@ -15,6 +15,14 @@ export const fallbackRegion: Region = {
   longitudeDelta: 0.008,
 };
 
+
+const stopZoomLimitDistance = 3; // distance to show stops when route not selected
+const routeZoomLimitDistance = 10; // distance for stops on route
+
+//calculated as latdelta = distance / 111, longdelta = distance / 71.7
+export const stopZoomLimits = { latitudeDelta: stopZoomLimitDistance / 111, longitudeDelta: stopZoomLimitDistance / 71.7};
+export const routeStopZoomLimits = { latitudeDelta: routeZoomLimitDistance / 111, longitudeDelta: routeZoomLimitDistance / 71.7};
+
 // Apple Maps measures camera distance in metres. Google Maps uses zoom levels.
 export const zoomLimits = Platform.OS === 'ios'
   ? { cameraZoomRange: { maxCenterCoordinateDistance: 40000 } }

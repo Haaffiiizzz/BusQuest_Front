@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import {
   ActivityIndicator, FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 //local
-import { getTransitData, type Route, type RouteDirection, type TransitData } from '@/api/transit';
+import type { Route, RouteDirection, TransitData } from '@/api/transit';
 
 // A tap sends the map everything it needs to draw the trip and switch directions.
 export type RouteSelection = {
@@ -16,6 +16,9 @@ export type RouteSelection = {
 
 // Choosing a row updates the map. Cancel closes the list without changing the map.
 type Props = {
+  routes?: TransitData['routes'];
+  error: string;
+  onRetry: () => void;
   onSelect: (route: RouteSelection) => void;
   onClose: () => void;
 };
@@ -23,42 +26,12 @@ type Props = {
 // Use blue for pale route lines so they stay visible against light streets.
 function routeColor(route: Route) {
   return ['FFFFFF', 'FFF0D8', ''].includes(route.routeColor)
-    ? '#0855A5'
+    ? '#011224'
     : `#${route.routeColor}`;
 }
 
-export function RoutePicker({ onSelect, onClose }: Props) {
-  // These values control the visible list, search box, error message and Retry action.
-  const [routes, setRoutes] = useState<TransitData['routes'] | null>(null);
+export function RoutePicker({ routes, error, onRetry, onSelect, onClose }: Props) {
   const [query, setQuery] = useState('');
-  const [error, setError] = useState('');
-  const [attempt, setAttempt] = useState(0);
-
-  // Opening Bus routes or tapping Retry checks for updates.
-  // Typing in the search box leaves the loaded routes in place.
-  useEffect(() => {
-    const controller = new AbortController();
-    let closed = false;
-    // After 10 seconds, stop waiting for the network so saved routes can still appear.
-    const timer = setTimeout(() => controller.abort(), 10000);
-
-    // Show the saved or refreshed list. If neither is available, show the Retry message.
-    getTransitData(controller.signal)
-      .then(data => {
-        if (!closed) setRoutes(data.routes);
-      })
-      .catch(() => {
-        if (!closed) setError('Could not load transit data. Check your connection.');
-      })
-      .finally(() => clearTimeout(timer));
-
-    // Closing the picker cancels the request and prevents a late result from updating the screen.
-    return () => {
-      closed = true;
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [attempt]);
 
   // Search the loaded routes as the rider types. Keep BLUE first and sort numbers like 2 before 10.
   const matches = Object.entries(routes ?? {})
@@ -94,10 +67,7 @@ export function RoutePicker({ onSelect, onClose }: Props) {
           <View style={styles.message}>
             <Text style={styles.name}>{error}</Text>
             {/* Retry clears the message and restarts loading without erasing the search text. */}
-            <Pressable accessibilityRole="button" hitSlop={10} onPress={() => {
-              setError('');
-              setAttempt(value => value + 1);
-            }}>
+            <Pressable accessibilityRole="button" hitSlop={10} onPress={onRetry}>
               <Text style={styles.link}>Retry</Text>
             </Pressable>
           </View>

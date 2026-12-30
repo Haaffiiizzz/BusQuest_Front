@@ -1,13 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker, Polyline, type Region } from 'react-native-maps';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 //local
 import { RoutePicker, type RouteSelection } from '@/components/route-picker';
-import { northEast, placeFilters, routeZoomLimits, southWest, zoomLimits } from '@/constants/map';
+import {
+  northEast, placeFilters, routeStopZoomLimits, routeZoomLimits, southWest, stopZoomLimits, zoomLimits,
+} from '@/constants/mapConfig';
 import { useLocation } from '@/hooks/useLocation';
-import { getBoundaryCorrection } from '@/utils/map';
+import { getBoundaryCorrection } from '@/utils/mapBounds';
+import { type TransitData, getTransitData } from '@/api/transit';
 
 export default function App() {
   // Keep the floating controls clear of the camera cutout and home indicator.
@@ -32,6 +35,48 @@ export default function App() {
     setPickerOpen(false);
   }, []);
 
+  // The map and picker share one download, including retries and saved data.
+  const [data, setData] = useState<TransitData>();
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
+  const [mapRegion, setMapRegion] = useState<Region>();
+
+  function refreshTransit() {
+    setError('');
+    setAttempt(value => value + 1);
+  }
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let closed = false;
+    const timer = setTimeout(() => controller.abort(), 10000);
+    getTransitData(controller.signal)
+      .then(snapshot => {
+        if (!closed) setData(snapshot);
+      })
+      .catch(() => {
+        if (!closed) setError('Could not load transit data. Check your connection.');
+      })
+      .finally(() => clearTimeout(timer));
+
+    return () => {
+      closed = true;
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [attempt]);
+
+  const region = mapRegion ?? initialRegion;
+  const visibleStops = useMemo(() => {
+    const limits = direction ? routeStopZoomLimits : stopZoomLimits;
+    if (!region || region.latitudeDelta > limits.latitudeDelta ||
+        region.longitudeDelta > limits.longitudeDelta) return [];
+    const stops = direction?.stops ?? data?.stops ?? [];
+    return stops.filter(stop =>
+      Math.abs(stop.latitude - region.latitude) <= region.latitudeDelta / 2 &&
+      Math.abs(stop.longitude - region.longitude) <= region.longitudeDelta / 2);
+  }, [data, direction, region]);
+
   // Fit the whole trip between the top panel and My location when the route or direction changes.
   useEffect(() => {
     if (!direction) return;
@@ -42,7 +87,8 @@ export default function App() {
   }, [direction, insets.top, insets.bottom]);
 
   // After a drag outside Winnipeg, slide the map center back inside at the same zoom.
-  function constrainCenter(region: Region) {
+  function handleRegionChange(region: Region) {
+    setMapRegion(region);
     const correction = getBoundaryCorrection(region);
     if (correction) mapRef.current?.animateToRegion(correction, 250);
   }
@@ -71,27 +117,40 @@ export default function App() {
             mapRef.current?.setMapBoundaries(northEast, southWest);
           }
         }}
-        onRegionChangeComplete={constrainCenter}
+        onRegionChangeComplete={handleRegionChange}
         // Show the blue location dot with permission and use our own My location button.
         showsUserLocation={hasLocationPermission}
         showsMyLocationButton={false}
         style={StyleSheet.absoluteFill}
       >
-        {/* Draw the selected direction as a colored line through its ordered map points. */}
-        {route && direction && (
-          <Polyline coordinates={direction.coordinates} strokeColor={route.color} strokeWidth={5} />
-        )}
-        {/* Each white circle is a stop. Tapping it shows the stop name and number. */}
-        {direction?.stops.map((stop, index) => (
+        {/* Match the stop markers with a navy outline and a white gap around the route. */}
+        {route && direction && [
+          { strokeColor: '#102A43', strokeWidth: 12 },
+          { strokeColor: '#FFFFFF', strokeWidth: 9 },
+          { strokeColor: route.color, strokeWidth: 6 },
+        ].map((stroke, index) => (
+          <Polyline
+            key={stroke.strokeWidth}
+            coordinates={direction.coordinates}
+            {...stroke}
+            zIndex={index}
+            lineCap="round"
+            lineJoin="round"
+          />
+        ))}
+        {/* Tap a stop to see its name and number. */}
+        {visibleStops.map((stop, index) => (
           <Marker
-            key={`${route?.id}-${direction.id}-${stop.code}-${index}`}
+            key={direction ? `${route?.id}-${direction.id}-${stop.code}-${index}` : stop.code}
             coordinate={stop}
             title={stop.name}
             description={`Stop ${stop.code}`}
             anchor={{ x: 0.5, y: 0.5 }}
             tracksViewChanges={false}
           >
-            <View style={[styles.stop, { borderColor: route?.color }]} />
+            <View style={styles.stop}>
+              <View style={[styles.stopCenter, route && { backgroundColor: route.color }]} />
+            </View>
           </Marker>
         ))}
       </MapView>
@@ -99,16 +158,24 @@ export default function App() {
       <View style={[styles.panel, { top: insets.top + 12 }]}>
         <View style={styles.row}>
           {/* Bus routes becomes Change route beside the selected route number. */}
-          <Pressable accessibilityRole="button" style={styles.choose} onPress={() => setPickerOpen(true)}>
+          <Pressable accessibilityRole="button" style={styles.choose} onPress={() => {
+            if (data || error) refreshTransit();
+            setPickerOpen(true);
+          }}>
             <Text style={styles.action}>{route ? `${route.id}   ·   Change route` : 'Bus routes'}</Text>
           </Pressable>
-          {/* Clear removes the line, stop circles and trip details together. */}
+          {/* Clear returns to all stops in view. */}
           {route && (
             <Pressable accessibilityRole="button" hitSlop={8} onPress={() => setRoute(null)}>
               <Text style={styles.action}>Clear</Text>
             </Pressable>
           )}
         </View>
+        {error && !data && (
+          <Pressable accessibilityRole="button" onPress={refreshTransit}>
+            <Text style={styles.action}>Stops unavailable. Retry</Text>
+          </Pressable>
+        )}
         {/* The second row shows where this bus goes and how many stops it serves. */}
         {direction && route && (
           <View style={styles.row}>
@@ -131,7 +198,15 @@ export default function App() {
         )}
       </View>
       {/* Show the search screen over the map only while the picker is open. */}
-      {pickerOpen && <RoutePicker onSelect={selectRoute} onClose={() => setPickerOpen(false)} />}
+      {pickerOpen && (
+        <RoutePicker
+          routes={data?.routes}
+          error={error}
+          onRetry={refreshTransit}
+          onSelect={selectRoute}
+          onClose={() => setPickerOpen(false)}
+        />
+      )}
       {/* The bottom-right My location button disables repeated taps while finding a position. */}
       <Pressable
         accessibilityRole="button"
@@ -168,8 +243,13 @@ const styles = StyleSheet.create({
   destination: { color: '#102941', fontSize: 17, fontWeight: '600' },
   count: { color: '#526479', fontSize: 14, marginBottom: 8 },
 
-  // The small white stop circles get their border color from the selected route.
-  stop: { backgroundColor: 'white', borderWidth: 3, width: 16, height: 16, borderRadius: 8 },
+  // The navy outline and white ring keep stops distinct on roads and route lines.
+  stop: {
+    width: 22, height: 22, borderRadius: 11,
+    borderWidth: 2, borderColor: '#102A43', backgroundColor: 'white',
+    alignItems: 'center', justifyContent: 'center',
+  },
+  stopCenter: { width: 12, height: 12, borderRadius: 6, backgroundColor: '#F65C0A' },
 
   // Center the opening spinner before the full-screen map appears.
   loading: {

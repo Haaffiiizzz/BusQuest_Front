@@ -1,6 +1,6 @@
 import type { LatLng, Region } from 'react-native-maps';
 
-import { northEast, southWest } from '@/constants/map';
+import { northEast, southWest } from '@/constants/mapConfig';
 
 export function isInWinnipeg({ latitude, longitude }: LatLng) {
   return (

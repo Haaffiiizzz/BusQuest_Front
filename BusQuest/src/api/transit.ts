@@ -19,6 +19,7 @@ export type RouteDirection = {
 export type TransitData = {
   lastChanged: number;
   routes: Record<string, Route & { directions: RouteDirection[] }>;
+  stops: (LatLng & { code: string; name: string })[];
 };
 
 function apiUrl() {
@@ -38,6 +39,10 @@ function validTime(value: unknown): value is number {
 function parseSnapshot(text: string): TransitData {
   const data: TransitData = JSON.parse(text);
   if (!data || !validTime(data.lastChanged) ||
+      !Array.isArray(data.stops) || !data.stops.length ||
+      !data.stops.every(stop => stop && typeof stop.code === 'string' &&
+        typeof stop.name === 'string' && Number.isFinite(stop.latitude) &&
+        Number.isFinite(stop.longitude)) ||
       !data.routes || !Object.keys(data.routes).length ||
       !Object.values(data.routes).every(route =>
         typeof route.routeShortName === 'string' && typeof route.routeLongName === 'string' &&
