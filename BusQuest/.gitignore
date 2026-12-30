@@ -13,6 +13,11 @@ expo-env.d.ts
 .kotlin/
 *.orig.*
 *.jks
+*.keystore
+*.apk
+*.aab
+*.ipa
+credentials.json
 *.p8
 *.p12
 *.key
@@ -26,12 +31,12 @@ npm-debug.*
 yarn-debug.*
 yarn-error.*
 
-# macOS
-.DS_Store
+# Certificates
 *.pem
 
-# local env files
-.env*.local
+# Test and tool output
+coverage/
+.eslintcache
 
 # typescript
 *.tsbuildinfo

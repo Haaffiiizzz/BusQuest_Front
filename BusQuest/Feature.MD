@@ -32,7 +32,6 @@ If BusQuest can't take you back, it keeps the view you were exploring. A message
 
 ## Exploring a bus route
 
-The original Winnipeg Transit feed covers June 21 to September 5, 2026. Routes and stops may have changed since then.
 
 The first time you open the map, you need an internet connection to load bus stops. Zoom in to see nearby stops as orange dots with a white ring and dark outline. When you select a route, the dots match the route colour. Tap a dot to see the stop name and number. Zoom out to hide the dots. BusQuest saves all routes, directions and stops on your device. You can then search and switch routes without another download.
 

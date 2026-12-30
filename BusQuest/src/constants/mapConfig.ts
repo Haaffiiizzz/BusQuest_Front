@@ -16,7 +16,7 @@ export const fallbackRegion: Region = {
 };
 
 
-const stopZoomLimitDistance = 3; // distance to show stops when route not selected
+const stopZoomLimitDistance = 4; // distance to show stops when route not selected
 const routeZoomLimitDistance = 10; // distance for stops on route
 
 //calculated as latdelta = distance / 111, longdelta = distance / 71.7
